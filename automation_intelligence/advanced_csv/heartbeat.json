@@ -1,9 +1,9 @@
 {
-  "RUN_ID": "advanced-csv-20261204T051500Z",
+  "RUN_ID": "advanced-csv-20261204T071500Z",
   "RUN_STATUS": "RUN_PERSISTED",
   "execution_authorized": false,
-  "finalization_commit_sha": "4d1ab6e20ba47833d7443d799c780ffaf83e022b",
-  "finalization_state_blob_sha": "1ab9476ac6d419012a582d9f5b89816b833ed1a2",
+  "finalization_commit_sha": "4e348deb29977466d1a16d54b596657cc89c4491",
+  "finalization_state_blob_sha": "8431902b2ca71ffef2582fc247b4574cf818b776",
   "recovered_by": "restored-five-durability-watchdog",
   "scheduler_id": "6abaef9d5c28819190d98a5af7f308b8",
   "schema_version": "scheduler-heartbeat-watchdog-v2"
