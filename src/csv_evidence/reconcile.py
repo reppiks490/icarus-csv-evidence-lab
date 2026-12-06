@@ -43,6 +43,14 @@ def reconcile(aion_path: str | Path, nexus_path: str | Path) -> dict:
     if any(not isinstance(member, dict) for member in aion_members + nexus_streams):
         raise ValueError("manifest members must be objects")
     parsed = [m for m in aion_members if m.get("status") == "parsed"]
+    excluded: list[dict] = []
+    excluded_by_status: Counter[str] = Counter()
+    for member in aion_members:
+        if member.get("status") == "parsed":
+            continue
+        status = member.get("status")
+        excluded.append(member)
+        excluded_by_status[status if isinstance(status, str) and status else "unknown"] += 1
     usable = []
     for stream in nexus_streams:
         identity = stream.get("identity")
@@ -62,11 +70,20 @@ def reconcile(aion_path: str | Path, nexus_path: str | Path) -> dict:
     row_differences = sorted(
         h for h in left.keys() & right.keys() if sorted(left_rows[h]) != sorted(right_rows[h])
     )
-    inventory_equivalent = bool(parsed) and not (aion_only or nexus_only or multiplicity or row_differences)
+    inventory_equivalent = bool(parsed) and not excluded and not (
+        aion_only or nexus_only or multiplicity or row_differences
+    )
     return {
         "schema_version": 1,
         "purpose": "hash_and_row_reconciliation_only_not_source_validation",
+        "aion_members_reported": len(aion_members),
         "aion_entries": len(parsed),
+        "aion_excluded_entries": len(excluded),
+        "aion_excluded_by_status": dict(sorted(excluded_by_status.items())),
+        "aion_exclusion_note": (
+            "Equivalence requires every reported AION member to be parsed and compared; "
+            "members excluded by status are counted here rather than dropped silently."
+        ),
         "nexus_entries": len(usable),
         "aion_distinct_hashes": len(left),
         "nexus_distinct_hashes": len(right),
