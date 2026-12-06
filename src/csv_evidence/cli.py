@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .audit import audit_paths
 from .fixtures import write_fixtures
+from .pointintime import decision_frame
 from .reconcile import reconcile
 
 
@@ -25,12 +26,40 @@ def main(argv: list[str] | None = None) -> int:
     compare.add_argument("aion_manifest", type=Path)
     compare.add_argument("nexus_catalog", type=Path)
     compare.add_argument("--output", type=Path, help="Write a local JSON report; keep it out of Git")
+    point = commands.add_parser(
+        "as-of", help="Hash only the rows a decision at an instant could have observed"
+    )
+    point.add_argument("path", type=Path, help="One CSV file")
+    point.add_argument("--as-of", required=True, help="Timezone-aware decision instant, ISO 8601")
+    point.add_argument("--metadata", required=True, type=Path,
+                       help="JSON object declaring source_id, asset, timezone, schema_version, revision")
+    point.add_argument("--delimiter", choices=[",", ";", "\t"], default=",")
+    point.add_argument("--output", type=Path, help="Write a local JSON report; keep it out of Git")
+    point.add_argument("--require-eligible", action="store_true",
+                       help="Exit 2 when the frame is not eligible (fail closed in CI)")
     args = parser.parse_args(argv)
     if args.command == "fixtures":
         try:
             print(write_fixtures(args.output_dir, overwrite=args.overwrite))
         except (FileExistsError, OSError) as exc:
             parser.error(str(exc))
+        return 0
+    if args.command == "as-of":
+        try:
+            metadata = json.loads(args.metadata.read_text(encoding="utf-8"))
+            report = decision_frame(args.path, as_of=args.as_of, metadata=metadata,
+                                    delimiter=args.delimiter)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            parser.error(str(exc))
+        serialized = json.dumps(report, indent=2, ensure_ascii=False)
+        if args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(serialized + "\n", encoding="utf-8")
+            print(args.output.resolve())
+        else:
+            print(serialized)
+        if args.require_eligible and not report["eligible"]:
+            return 2
         return 0
     if args.command == "reconcile":
         try:
