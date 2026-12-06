@@ -59,6 +59,32 @@ class ReconcileTests(unittest.TestCase):
         self.assertTrue(result["inventory_equivalent"])
         self.assertFalse(result["coverage_claim_allowed"])
 
+    def test_unparsed_members_are_reported_not_silently_dropped(self):
+        a = "a" * 64
+        self.write(
+            [{"status": "parsed", "member_sha256": a, "data_rows": 10},
+             {"status": "error", "member_sha256": "b" * 64, "data_rows": 0},
+             {"status": "skipped", "member_sha256": "c" * 64, "data_rows": 0}],
+            [{"identity": {"raw_sha256": a}, "row_count": 10, "quality_flags": []}],
+        )
+        result = reconcile(self.aion, self.nexus)
+        self.assertEqual(result["aion_entries"], 1)
+        self.assertEqual(result["aion_excluded_entries"], 2)
+        self.assertEqual(result["aion_excluded_by_status"], {"error": 1, "skipped": 1})
+        self.assertFalse(result["inventory_equivalent"])
+
+    def test_all_members_parsed_still_reports_no_exclusions(self):
+        a = "a" * 64
+        self.write(
+            [{"status": "parsed", "member_sha256": a, "data_rows": 10}],
+            [{"identity": {"raw_sha256": a}, "row_count": 10, "quality_flags": []}],
+        )
+        result = reconcile(self.aion, self.nexus)
+        self.assertEqual(result["aion_excluded_entries"], 0)
+        self.assertEqual(result["aion_excluded_by_status"], {})
+        self.assertTrue(result["inventory_equivalent"])
+
+
 
 if __name__ == "__main__":
     unittest.main()
